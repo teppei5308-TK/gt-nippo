@@ -310,6 +310,16 @@ function fairSummary(p, title) {
     '<em>' + (available ? (p.complete === true ? '' : '確認済み分の小計・一部未確認') + (p.provisional === false && p.complete === true ? '確定値' : '・途中集計') : '数字はまだありません').replace(/^・/, '') + '</em>' +
     '<p class="fair-meta">' + fairMeta(p) + '</p></div>';
 }
+function renderStollen(S) {
+  if (!S || !S.goal) return '';
+  var pct = S.total / S.goal * 100, rest = Math.max(0, S.goal - S.total), d = function (x) { return Number(x.slice(5, 7)) + '/' + Number(x.slice(8)); };
+  return '<section class="card"><h2>シュトーレン予約<small>目標 ' + S.goal + '本・' + d(S.to) + 'まで' + (S.daysLeft > 0 ? '（残り' + S.daysLeft + '日）' : '') + '</small></h2>' +
+    '<div class="fair-summary"><div class="fair-period"><span>いま</span><b class="num">' + S.total + '<small>本</small></b><small class="num">目標の ' + Math.round(pct) + '%</small></div>' +
+    '<div class="fair-period"><span>あと</span><b class="num">' + rest + '<small>本</small></b><small class="num">' + (rest ? (S.daysLeft > 0 ? '1日 ' + (Math.ceil(rest / S.daysLeft * 10) / 10) + '本' : '') : '目標達成！') + '</small></div></div>' +
+    '<div class="bar" style="margin-top:12px"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
+    '<p class="fair-meta">店頭・電話 ' + S.shop + '本' + (S.net != null ? '・ネット ' + S.net + '本' : '（ネット予約はまだつながっていません）') +
+    (S.paperDate ? '。紙の予約表は ' + d(S.paperDate) + ' の日報の数' + (S.add ? '（前の日から +' + S.add + '本）' : '') : '') + '。キャンセルは除きます。</p></section>';
+}
 function renderFair(F) {
   if (!F) return '';
   var title = fairEscape(F.name || 'フェア'), range = F.from && F.to ? fairDate(F.from) + '〜' + fairDate(F.to) : fairDate(F.to) + 'まで';
@@ -508,6 +518,8 @@ function render() {
 
   // 当日・期間累計を分けて表示。旧応答では直近の取込だけを表示。
   var fairHtml = renderFair(DATA.fair);
+  // シュトーレン予約（2026/12/04 本人「ボードにも入れて」）：GAS の stollen（日報の紙の累計＋予約表）。期間外・古い GAS は出さない
+  var stollenHtml = renderStollen(DATA.stollen);
 
   // 残り
   var P = DATA.prod;
@@ -525,7 +537,7 @@ function render() {
   // 月末までみんなでやること（目標のすぐ下に出す）
   var focusHtml = DATA.focus && DATA.focus.length ? '<section class="card"><h2>月末まで、みんなでやること</h2><ol class="focus">' +
     DATA.focus.map(function (f) { return '<li><div><b>' + f[0] + '</b><span>' + f[1] + '</span></div></li>'; }).join('') + '</ol><p class="hint" style="margin:12px 0 0"><b>目標達成まで、あと少し。月末まで、みんなで頑張りましょう！</b></p></section>' : '';
-  h = h.replace('%%MONTH%%', dayHtml + monthHtml + fairHtml + focusHtml + splitHtml);   // 並び：当日の売上（本店・2ND）→ 月の進み具合 → フェア → やること → 内訳
+  h = h.replace('%%MONTH%%', dayHtml + monthHtml + stollenHtml + fairHtml + focusHtml + splitHtml);   // 並び：当日の売上（本店・2ND）→ 月の進み具合 → シュトーレン予約 → フェア → やること → 内訳
   document.getElementById('app').innerHTML = h;
   if (document.getElementById('ml')) renderMenus();
   if (document.getElementById('sg')) renderSalesGroups();
